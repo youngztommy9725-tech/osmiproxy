@@ -1,0 +1,11 @@
+{
+  "updated_at": "2026-12-25T16:29:10Z",
+  "sources_checked": 155,
+  "sources_online": 126,
+  "counts": {
+    "http": 335362,
+    "socks4": 160338,
+    "socks5": 190357,
+    "all_unique": 372911
+  }
+}

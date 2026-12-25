@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSMI PROXY — Auto-Harvest Feeds, Offline 1M Formatter &amp; Async Checker</title>
+  <meta name="description" content="Tự động cào và tổng hợp nguồn proxy công khai mỗi 30 phút (HTTP/SOCKS4/SOCKS5), lọc chuẩn hóa &amp; chống trùng /24 offline tới 1 triệu dòng, kèm Python asyncio checker không cần cài thư viện." />
+  <meta name="theme-color" content="#090A0C" />
+  <meta property="og:title" content="OSMI PROXY — Live Feeds + Offline Formatter + Local Checker" />
+  <meta property="og:description" content="Auto-harvest nguồn proxy công khai mỗi 30 phút qua GitHub Actions + bộ lọc offline 0 KB gửi đi + checker đa luồng Python stdlib." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #090A0C;
+      --surface: #101216;
+      --surface-2: #161920;
+      --surface-3: #1C2029;
+      --border: #1F232C;
+      --border-strong: #2D3340;
+      --text: #F4F5F7;
+      --text-2: #C5CBD4;
+      --muted: #8A93A2;
+      --dim: #5B6370;
+      --accent: #38BDF8;
+      --accent-soft: rgba(56, 189, 248, 0.11);
+      --ok: #34D399;
+      --warn: #FBBF24;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; background: var(--bg); color: var(--text); color-scheme: dark; }
+    body {
+      font-family: var(--sans);
+      background:
+        radial-gradient(900px 420px at 18% -8%, rgba(56, 189, 248, 0.055), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+    a { color: inherit; text-decoration: none; }
+    button, select, input { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 5px; }
+
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+    /* HEADER */
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(9, 10, 12, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav { height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; letter-spacing: -0.015em; }
+    .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .brand-ver {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface);
+    }
+    .nav-mid { display: flex; align-items: center; gap: 2px; }
+    .nav-mid a { font-size: 13px; color: var(--muted); padding: 6px 10px; border-radius: 6px; transition: color .14s, background .14s; }
+    .nav-mid a:hover { color: var(--text); background: var(--surface); }
+    .nav-right { display: flex; align-items: center; gap: 8px; }
+    .nav-git {
+      height: 34px; padding: 0 12px; border-radius: 7px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--text-2); font-size: 12.5px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: border-color .14s, color .14s, background .14s;
+    }
+    .nav-git:hover { border-color: var(--muted); color: var(--text); background: var(--surface-2); }
+    .nav-cta {
+      height: 34px; padding: 0 13px; border-radius: 7px;
+      border: 1px solid var(--text); background: var(--text); color: #090A0C;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .nav-cta:hover { background: #E3E6EC; }
+
+    /* HERO */
+    .hero {
+      padding: 58px 0 50px;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 38px; align-items: start;
+      border-bottom: 1px solid var(--border);
+    }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface);
+      margin-bottom: 16px;
+    }
+    .kicker b { color: var(--accent); font-weight: 500; }
+    h1 {
+      font-size: clamp(32px, 4.5vw, 46px);
+      font-weight: 700; letter-spacing: -0.036em; line-height: 1.08;
+      margin-bottom: 14px;
+    }
+    .lead { font-size: 15px; color: var(--muted); max-width: 520px; margin-bottom: 24px; line-height: 1.65; }
+    .lead strong { color: var(--text-2); font-weight: 500; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    .btn-primary {
+      height: 42px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--text);
+      background: var(--text); color: #090A0C;
+      font-size: 13.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #E3E6EC; }
+    .btn-secondary {
+      height: 42px; padding: 0 15px; border-radius: 8px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border-strong);
+      font-size: 13.5px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-secondary:hover { background: var(--surface-2); border-color: var(--muted); }
+    .meta-strip { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+    .meta-strip code { color: var(--text-2); }
+
+    /* MIRROR & TELEMETRY CARD */
+    .mirror-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+    .mirror-top {
+      padding: 12px 16px; border-bottom: 1px solid var(--border); background: #0C0E12;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .repo-id { display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; font-weight: 500; }
+    .pill-live {
+      font-family: var(--mono); font-size: 10.5px; color: var(--ok);
+      padding: 2px 8px; border-radius: 4px; background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); }
+    .stat-cell { padding: 12px 16px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .stat-cell:nth-child(2n) { border-right: none; }
+    .stat-cell:nth-last-child(-n+2) { border-bottom: none; }
+    .stat-k { font-family: var(--mono); font-size: 10.5px; color: var(--dim); margin-bottom: 3px; }
+    .stat-v { font-family: var(--mono); font-size: 17px; font-weight: 600; color: var(--text); }
+    .stat-v.ok { color: var(--ok); }
+    .stat-v.acc { color: var(--accent); }
+    .tree { padding: 4px 0; border-bottom: 1px solid var(--border); }
+    .tree-row {
+      display: flex; justify-content: space-between; align-items: center; padding: 7px 16px;
+      font-family: var(--mono); font-size: 11.5px; color: var(--text-2);
+    }
+    .tree-row:hover { background: var(--surface-2); }
+    .tree-meta { color: var(--dim); font-size: 11px; }
+    .mirror-foot {
+      padding: 11px 16px; background: #0C0E12;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .git-cta {
+      font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--text);
+      padding: 6px 11px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface-2);
+    }
+    .git-cta:hover { border-color: var(--accent); background: var(--surface-3); }
+
+    /* SECTIONS */
+    section.block { padding: 52px 0; border-bottom: 1px solid var(--border); }
+    .sec-head { margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+    .sec-k { font-family: var(--mono); font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 5px; }
+    .sec-head h2 { font-size: 21px; font-weight: 600; letter-spacing: -0.025em; }
+    .sec-sub { font-size: 13.5px; color: var(--muted); max-width: 660px; margin-top: 5px; }
+
+    /* CONTROLS & CONSOLE */
+    .console { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+    .toolbar {
+      padding: 12px 14px; border-bottom: 1px solid var(--border); background: #0C0E12;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+    .tab-btn {
+      font-family: var(--mono); font-size: 11.5px; color: var(--muted);
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      padding: 6px 11px; cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--text); background: var(--surface-2); border-color: var(--border-strong); }
+
+    .filters {
+      padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--surface);
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .inp, .sel {
+      height: 34px; padding: 0 10px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: #0B0D11; color: var(--text);
+      font-family: var(--mono); font-size: 12px;
+    }
+    .inp { min-width: 170px; flex: 1; }
+    .copy-mini {
+      height: 32px; padding: 0 11px; border-radius: 6px;
+      font-family: var(--mono); font-size: 11.5px; color: var(--text-2);
+      background: var(--surface-2); border: 1px solid var(--border-strong); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .copy-mini:hover { border-color: var(--muted); color: var(--text); background: var(--surface-3); }
+    .copy-mini.primary { background: var(--text); color: #090A0C; border-color: var(--text); font-weight: 600; }
+    .copy-mini.primary:hover { background: #E3E6EC; }
+
+    .feed-box {
+      width: 100%; height: 290px; overflow: auto; padding: 14px 16px;
+      font-family: var(--mono); font-size: 12px; line-height: 1.55;
+      color: var(--text-2); background: #0B0D11; white-space: pre;
+    }
+    .bar-foot {
+      padding: 10px 14px; border-top: 1px solid var(--border); background: #0C0E12;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+    }
+    .bar-foot b { color: var(--text-2); font-weight: 500; }
+
+    /* OFFLINE FORMATTER */
+    .fmt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .io-area {
+      width: 100%; min-height: 230px; resize: vertical; border: none; padding: 14px;
+      background: #0B0D11; color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    }
+    .io-area:focus { outline: none; }
+
+    /* CHECKER CLI */
+    .cli-pre {
+      padding: 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+      color: var(--text); background: #0B0D11; overflow-x: auto; white-space: pre;
+    }
+    .note-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+    .note-card { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px 14px; }
+    .note-card code { font-family: var(--mono); font-size: 12px; color: var(--accent); display: block; margin-bottom: 4px; }
+    .note-card p { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+    /* TOAST & FOOTER */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 99;
+      padding: 10px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: #14171F; color: var(--text);
+      font-family: var(--mono); font-size: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .18s, transform .18s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    footer {
+      padding: 28px 0 42px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      font-family: var(--mono); font-size: 12px; color: var(--dim);
+    }
+    .foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .foot-links a { color: var(--muted); }
+    .foot-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .hero, .fmt-grid, .note-grid { grid-template-columns: 1fr; }
+      .nav-mid { display: none; }
+      .hero { padding: 38px 0 34px; }
+    }
+    @media (max-width: 520px) {
+      .nav-git span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>OSMI PROXY</span>
+        <span class="brand-ver">v1.0</span>
+      </a>
+      <nav class="nav-mid" aria-label="Điều hướng">
+        <a href="#feeds">Auto Feeds</a>
+        <a href="#formatter">Lọc 1M Offline</a>
+        <a href="#checker">Local Checker</a>
+      </nav>
+      <div class="nav-right">
+        <a class="nav-git" href="https://github.com/youngztommy9725-tech/osmiproxy" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+          <span>Go to Git to view</span>
+        </a>
+        <a class="nav-cta" href="#checker">Tải Checker</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <div class="kicker"><b>AUTO-HARVEST</b> · CRON 30 PHÚT · ZERO-BACKEND</div>
+        <h1>OSMI PROXY</h1>
+        <p class="lead">
+          Tự động cào &amp; gom nguồn proxy công khai (<strong>HTTP / SOCKS4 / SOCKS5</strong>) mỗi 30 phút qua GitHub Actions, lọc &amp; chuẩn hóa <strong>tới 1 triệu dòng offline</strong> trên trình duyệt (0 KB gửi đi), kèm <strong>Async Checker</strong> không phụ thuộc chạy trực tiếp trên PC/VPS/Termux.
+        </p>
+        <div class="actions">
+          <a class="btn-primary" href="#feeds">Lấy Proxy Live ngay</a>
+          <a class="btn-secondary" href="#formatter">Lọc list Offline</a>
+          <a class="btn-secondary" href="https://github.com/youngztommy9725-tech/osmiproxy" target="_blank" rel="noopener">Go to Git to view &rarr;</a>
+        </div>
+        <p class="meta-strip">
+          Raw CDN: <code>/feeds/http.txt</code> · <code>/feeds/socks4.txt</code> · <code>/feeds/socks5.txt</code> · <code>/check.py</code>
+        </p>
+      </div>
+
+      <aside class="mirror-card" aria-label="Trạng thái Harvester &amp; GitHub Mirror">
+        <div class="mirror-top">
+          <a class="repo-id" href="https://github.com/youngztommy9725-tech/osmiproxy" target="_blank" rel="noopener">
+            <span>youngztommy9725-tech/osmiproxy</span>
+          </a>
+          <span class="pill-live" id="heroStatus">Syncing...</span>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-cell">
+            <div class="stat-k">Tổng Proxy Unique</div>
+            <div class="stat-v acc" id="stTotal">—</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-k">Nguồn sống thật</div>
+            <div class="stat-v ok" id="stSources">—</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-k">HTTP / SOCKS4 / SOCKS5</div>
+            <div class="stat-v" id="stSplit" style="font-size: 13px;">—</div>
+          </div>
+          <div class="stat-cell">
+            <div class="stat-k">Cập nhật gần nhất</div>
+            <div class="stat-v" id="stUpdated" style="font-size: 12.5px;">—</div>
+          </div>
+        </div>
+        <div class="tree">
+          <a class="tree-row" href="./feeds/http.txt" target="_blank" rel="noopener"><span>feeds/http.txt</span><span class="tree-meta" id="mHttp">—</span></a>
+          <a class="tree-row" href="./feeds/socks4.txt" target="_blank" rel="noopener"><span>feeds/socks4.txt</span><span class="tree-meta" id="mS4">—</span></a>
+          <a class="tree-row" href="./feeds/socks5.txt" target="_blank" rel="noopener"><span>feeds/socks5.txt</span><span class="tree-meta" id="mS5">—</span></a>
+          <a class="tree-row" href="./check.py" target="_blank" rel="noopener"><span>check.py</span><span class="tree-meta">Python 3 asyncio (0 deps)</span></a>
+        </div>
+        <div class="mirror-foot">
+          <a class="git-cta" href="https://github.com/youngztommy9725-tech/osmiproxy" target="_blank" rel="noopener">Go to Git to view &rarr;</a>
+          <button class="copy-mini" id="refreshFeedBtn" type="button">Làm mới Feed</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- 01. LIVE AUTO-SCRAPED FEEDS -->
+    <section class="block" id="feeds">
+      <div class="sec-head">
+        <div>
+          <div class="sec-k">01 · Auto-Cào Proxy Công Khai</div>
+          <h2>Feed Proxy cập nhật tự động mỗi 30 phút</h2>
+          <p class="sec-sub">Dữ liệu được GitHub Actions cào từ hàng trăm nguồn mở, loại link chết và lọc trùng tự động. Chọn giao thức, lọc port và định dạng xuất ngay bên dưới.</p>
+        </div>
+      </div>
+
+      <div class="console">
+        <div class="toolbar">
+          <div class="tabs" id="protoTabs" role="tablist">
+            <button class="tab-btn active" data-proto="http" type="button">HTTP / HTTPS</button>
+            <button class="tab-btn" data-proto="socks4" type="button">SOCKS4</button>
+            <button class="tab-btn" data-proto="socks5" type="button">SOCKS5</button>
+            <button class="tab-btn" data-proto="all" type="button">Tất cả (Unique)</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="copy-mini primary" id="copyFeedBtn" type="button">Copy danh sách</button>
+            <button class="copy-mini" id="dlFeedBtn" type="button">Tải .txt</button>
+            <button class="copy-mini" id="copyRawUrlBtn" type="button">Copy Raw URL</button>
+          </div>
+        </div>
+
+        <div class="filters">
+          <input class="inp" id="feedSearch" type="text" placeholder="Lọc IP hoặc port (VD: :8080, 103.)..." />
+          <select class="sel" id="feedPort">
+            <option value="">Mọi Port</option>
+            <option value="80,8080,8000,8888">Web (80/8080/8888)</option>
+            <option value="3128">Squid (3128)</option>
+            <option value="1080,1081">SOCKS (1080)</option>
+            <option value="443,8443">HTTPS (443/8443)</option>
+          </select>
+          <select class="sel" id="feedFmt">
+            <option value="raw">ip:port</option>
+            <option value="proto">proto://ip:port</option>
+            <option value="json">JSON (Antidetect)</option>
+          </select>
+          <select class="sel" id="feedLimit">
+            <option value="500">500 dòng</option>
+            <option value="2000" selected>2,000 dòng</option>
+            <option value="10000">10,000 dòng</option>
+            <option value="0">Tất cả</option>
+          </select>
+        </div>
+
+        <pre class="feed-box" id="feedPreview">Đang tải feed proxy...</pre>
+
+        <div class="bar-foot">
+          <span>Khớp bộ lọc: <b id="feedMatchCount">0</b> · Hiển thị trước tối đa 400 dòng (Copy/Tải lấy đủ 100%)</span>
+          <span id="feedSourceTag">Nguồn: GitHub Raw CDN</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. OFFLINE BULK FORMATTER & DEDUPE -->
+    <section class="block" id="formatter">
+      <div class="sec-head">
+        <div>
+          <div class="sec-k">02 · Xử lý Offline tốc độ cao (0 KB gửi đi)</div>
+          <h2>Chuẩn hóa, Lọc trùng IP &amp; Chống trùng dải /24</h2>
+          <p class="sec-sub">Dán hoặc chọn file `.txt` chứa list proxy hỗn tạp (`ip:port:user:pass`, `user:pass@ip:port`, `http://...`, `socks5://...`). Chạy hoàn toàn trên RAM trình duyệt, bảo mật tuyệt đối cho proxy mua riêng.</p>
+        </div>
+      </div>
+
+      <div class="console">
+        <div class="toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="copy-mini" style="cursor:pointer;">
+              Chọn file .txt
+              <input id="fmtFile" type="file" accept=".txt,.csv,.list" style="display:none;" />
+            </label>
+            <select class="sel" id="fmtDedupe">
+              <option value="ipport">Lọc trùng IP:Port</option>
+              <option value="ip">Lọc trùng IP (1 IP duy nhất)</option>
+              <option value="subnet">Lọc trùng dải /24 (Anti-Checkpoint)</option>
+            </select>
+            <select class="sel" id="fmtOutType">
+              <option value="hpup">host:port(:user:pass)</option>
+              <option value="uphp">user:pass@host:port</option>
+              <option value="http">http://[user:pass@]host:port</option>
+              <option value="socks5">socks5://[user:pass@]host:port</option>
+              <option value="hp">Chỉ lấy host:port</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="copy-mini primary" id="runFmtBtn" type="button">Xử lý ngay</button>
+            <button class="copy-mini" id="copyFmtBtn" type="button">Copy kết quả</button>
+            <button class="copy-mini" id="dlFmtBtn" type="button">Tải .txt sạch</button>
+          </div>
+        </div>
+
+        <div class="fmt-grid">
+          <textarea class="io-area" id="fmtIn" placeholder="Dán danh sách proxy (hỗ trợ mọi định dạng)...&#10;VD:&#10;103.15.22.10:8080:user1:pass1&#10;socks5://admin:1234@45.77.12.9:1080&#10;103.15.22.99:3128"></textarea>
+          <textarea class="io-area" id="fmtOut" readonly placeholder="Kết quả sạch sau khi chuẩn hóa &amp; lọc trùng sẽ hiện ở đây..."></textarea>
+        </div>
+
+        <div class="bar-foot">
+          <span id="fmtStats">Sẵn sàng · 0 KB gửi lên server</span>
+          <span>Mẹo: Chế độ <b>Lọc dải /24</b> giữ tối đa 1 IP trên mỗi subnet A.B.C.x</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. LOCAL HIGH-SPEED CHECKER CLI -->
+    <section class="block" id="checker">
+      <div class="sec-head">
+        <div>
+          <div class="sec-k">03 · Local Async Checker (Tốc độ tối đa theo băng thông máy/VPS)</div>
+          <h2>Check Live hàng trăm nghìn proxy bằng Python 3 (0 deps)</h2>
+          <p class="sec-sub">Trình duyệt và hosting miễn phí bị giới hạn socket nên không thể check live số lượng lớn. Chạy script <code>check.py</code> (thuần Python 3 stdlib, không cần <code>pip install</code>) trực tiếp trên PC, VPS hoặc Android Termux để đạt tốc độ cao nhất và tự sắp xếp theo ping <code>ms</code>.</p>
+        </div>
+      </div>
+
+      <div class="console">
+        <div class="toolbar">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select class="sel" id="cliSrc">
+              <option value="url_http">Check thẳng Feed HTTP live</option>
+              <option value="url_socks5">Check thẳng Feed SOCKS5 live</option>
+              <option value="file">Check file local (proxies.txt)</option>
+            </select>
+            <select class="sel" id="cliMode">
+              <option value="tcp">Mode TCP (nhanh nhất)</option>
+              <option value="http">Mode HTTP HEAD (chặt hơn)</option>
+            </select>
+            <select class="sel" id="cliWorkers">
+              <option value="200">200 luồng (Android Termux)</option>
+              <option value="500" selected>500 luồng (PC / Laptop)</option>
+              <option value="1500">1,500 luồng (Linux VPS)</option>
+            </select>
+            <select class="sel" id="cliTimeout">
+              <option value="1.5">Timeout 1.5s</option>
+              <option value="2.5" selected>Timeout 2.5s</option>
+              <option value="4.0">Timeout 4.0s</option>
+            </select>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="copy-mini primary" id="copyCliBtn" type="button">Copy lệnh chạy</button>
+            <a class="copy-mini" href="./check.py" download="check.py">Tải check.py</a>
+          </div>
+        </div>
+        <pre class="cli-pre" id="cliCmd"></pre>
+      </div>
+
+      <div class="note-grid">
+        <div class="note-card">
+          <code>Zero Dependencies</code>
+          <p>Viết thuần bằng <code>asyncio</code> chuẩn của Python 3 — chạy ngay trên Windows, macOS, Linux VPS và Termux.</p>
+        </div>
+        <div class="note-card">
+          <code>Sorted by Latency</code>
+          <p>Tự đo thời gian phản hồi và xuất <code>live.txt</code> theo thứ tự proxy nhanh nhất lên đầu.</p>
+        </div>
+        <div class="note-card">
+          <code>VPS Tuning (ulimit)</code>
+          <p>Trên Linux VPS muốn đẩy >1,000 luồng đồng thời, chạy trước: <code>ulimit -n 65535</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>OSMI PROXY v1.0.0 · KRYPT / OSMIUM</span>
+      <div class="foot-links">
+        <a href="https://github.com/youngztommy9725-tech/osmiproxy" target="_blank" rel="noopener">GitHub Mirror</a>
+        <a href="https://osmigateway.vercel.app" target="_blank" rel="noopener">OSMI Gateway</a>
+        <a href="https://osmiagent.vercel.app" target="_blank" rel="noopener">OSMIUM App</a>
+        <a href="https://chat.zalo.me/0767104150" target="_blank" rel="noopener">Zalo Contact</a>
+      </div>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const RAW_BASE = 'https://raw.githubusercontent.com/youngztommy9725-tech/osmiproxy/main/feeds';
+      const LOCAL_BASE = './feeds';
+      const ORIGIN = window.location.origin && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : 'https://osmiproxy.vercel.app';
+
+      let activeProto = 'http';
+      let currentSourceBase = RAW_BASE;
+      const cache = {};
+      let filteredList = [];
+      let toastTimer = null;
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+      }
+
+      async function fetchWithFallback(file) {
+        try {
+          const r = await fetch(`${RAW_BASE}/${file}`, { cache: 'no-store' });
+          if (r.ok) {
+            currentSourceBase = RAW_BASE;
+            $('feedSourceTag').textContent = 'Nguồn: GitHub Raw CDN (auto-sync 30m)';
+            return await r.text();
+          }
+        } catch {}
+        const r2 = await fetch(`${LOCAL_BASE}/${file}`);
+        if (!r2.ok) throw new Error('HTTP ' + r2.status);
+        currentSourceBase = LOCAL_BASE;
+        $('feedSourceTag').textContent = 'Nguồn: Local Snapshot (/feeds)';
+        return await r2.text();
+      }
+
+      async function loadStats() {
+        try {
+          const txt = await fetchWithFallback('stats.json');
+          const s = JSON.parse(txt);
+          const c = s.counts || {};
+          $('heroStatus').textContent = `${s.sources_online}/${s.sources_checked} Online`;
+          $('stTotal').textContent = (c.all_unique || 0).toLocaleString('vi-VN');
+          $('stSources').textContent = `${s.sources_online} / ${s.sources_checked}`;
+          $('stSplit').textContent = `${(c.http||0).toLocaleString('vi-VN')} / ${(c.socks4||0).toLocaleString('vi-VN')} / ${(c.socks5||0).toLocaleString('vi-VN')}`;
+          $('stUpdated').textContent = (s.updated_at || '').replace('T', ' ').replace('Z', ' UTC');
+          $('mHttp').textContent = `${(c.http||0).toLocaleString('vi-VN')} proxies`;
+          $('mS4').textContent = `${(c.socks4||0).toLocaleString('vi-VN')} proxies`;
+          $('mS5').textContent = `${(c.socks5||0).toLocaleString('vi-VN')} proxies`;
+        } catch {
+          $('heroStatus').textContent = 'Offline';
+        }
+      }
+
+      async function loadProto(proto, force) {
+        activeProto = proto;
+        document.querySelectorAll('#protoTabs .tab-btn').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-proto') === proto);
+        });
+        if (!force && cache[proto]) {
+          applyFeedFilter();
+          return;
+        }
+        $('feedPreview').textContent = `Đang tải feeds/${proto}.txt...`;
+        try {
+          const txt = await fetchWithFallback(`${proto}.txt`);
+          cache[proto] = txt.split(/\r?\n/).filter(Boolean);
+          applyFeedFilter();
+        } catch {
+          $('feedPreview').textContent = 'Không tải được feed. Hãy thử bấm Làm mới Feed.';
+        }
+      }
+
+      function formatLine(ipPort, proto, fmt) {
+        if (fmt === 'raw') return ipPort;
+        const p = proto === 'all' ? 'http' : proto;
+        if (fmt === 'proto') return `${p}://${ipPort}`;
+        const [host, port] = ipPort.split(':');
+        return JSON.stringify({ type: p, host, port: Number(port) });
+      }
+
+      function applyFeedFilter() {
+        const list = cache[activeProto] || [];
+        const q = $('feedSearch').value.trim().toLowerCase();
+        const portSpec = $('feedPort').value;
+        const ports = portSpec ? new Set(portSpec.split(',')) : null;
+        const fmt = $('feedFmt').value;
+        const limit = Number($('feedLimit').value) || 0;
+
+        const out = [];
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          if (q && !item.toLowerCase().includes(q)) continue;
+          if (ports) {
+            const p = item.split(':')[1];
+            if (!ports.has(p)) continue;
+          }
+          out.push(formatLine(item, activeProto, fmt));
+          if (limit && out.length >= limit) break;
+        }
+        filteredList = out;
+        $('feedMatchCount').textContent = out.length.toLocaleString('vi-VN');
+        if (!out.length) {
+          $('feedPreview').textContent = 'Không có proxy nào khớp bộ lọc hiện tại.';
+          return;
+        }
+        const preview = out.slice(0, 400).join('\n');
+        $('feedPreview').textContent = out.length > 400
+          ? preview + `\n\n... (+${(out.length - 400).toLocaleString('vi-VN')} dòng nữa khi Copy hoặc Tải .txt)`
+          : preview;
+      }
+
+      document.querySelectorAll('#protoTabs .tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => loadProto(btn.getAttribute('data-proto'), false));
+      });
+      ['feedSearch', 'feedPort', 'feedFmt', 'feedLimit'].forEach(id => {
+        $(id).addEventListener('input', applyFeedFilter);
+        $(id).addEventListener('change', applyFeedFilter);
+      });
+
+      $('refreshFeedBtn').addEventListener('click', async () => {
+        Object.keys(cache).forEach(k => delete cache[k]);
+        await loadStats();
+        await loadProto(activeProto, true);
+        showToast('Đã làm mới feed');
+      });
+
+      $('copyFeedBtn').addEventListener('click', async () => {
+        if (!filteredList.length) return showToast('Danh sách trống');
+        try {
+          await navigator.clipboard.writeText(filteredList.join('\n'));
+          showToast(`Đã copy ${filteredList.length.toLocaleString('vi-VN')} proxy`);
+        } catch { showToast('Không copy được — hãy bấm Tải .txt'); }
+      });
+
+      $('dlFeedBtn').addEventListener('click', () => {
+        if (!filteredList.length) return showToast('Danh sách trống');
+        const ext = $('feedFmt').value === 'json' ? 'json' : 'txt';
+        const body = ext === 'json' ? '[\n' + filteredList.join(',\n') + '\n]\n' : filteredList.join('\n') + '\n';
+        const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `osmiproxy-${activeProto}-${filteredList.length}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`Đã tải ${a.download}`);
+      });
+
+      $('copyRawUrlBtn').addEventListener('click', async () => {
+        const u = `${currentSourceBase === RAW_BASE ? RAW_BASE : ORIGIN + '/feeds'}/${activeProto}.txt`;
+        try { await navigator.clipboard.writeText(u); showToast('Đã copy Raw Feed URL'); } catch {}
+      });
+
+      // OFFLINE FORMATTER & DEDUPLICATOR
+      const IP_RE = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+
+      function parseProxyLine(raw) {
+        let s = raw.trim();
+        if (!s || s.startsWith('#')) return null;
+        s = s.replace(/^[a-z0-9]+:\/\//i, '');
+        let host = '', port = '', user = '', pass = '';
+        if (s.includes('@')) {
+          const [auth, hp] = s.split('@');
+          const [u, p] = auth.split(':');
+          const [h, pt] = hp.split(':');
+          host = h; port = pt; user = u || ''; pass = p || '';
+        } else {
+          const parts = s.split(':');
+          if (parts.length >= 2) {
+            host = parts[0]; port = parts[1];
+            if (parts.length >= 4) { user = parts[2]; pass = parts.slice(3).join(':'); }
+          }
+        }
+        const portNum = Number(port);
+        if (!IP_RE.test(host) || !Number.isInteger(portNum) || portNum < 1 || portNum > 65535) return null;
+        return { host, port: String(portNum), user, pass };
+      }
+
+      function formatParsed(p, outType) {
+        const hasAuth = p.user !== '' && p.pass !== '';
+        if (outType === 'hp') return `${p.host}:${p.port}`;
+        if (outType === 'hpup') return hasAuth ? `${p.host}:${p.port}:${p.user}:${p.pass}` : `${p.host}:${p.port}`;
+        if (outType === 'uphp') return hasAuth ? `${p.user}:${p.pass}@${p.host}:${p.port}` : `${p.host}:${p.port}`;
+        const authPrefix = hasAuth ? `${p.user}:${p.pass}@` : '';
+        return `${outType}://${authPrefix}${p.host}:${p.port}`;
+      }
+
+      function runFormatter() {
+        const t0 = performance.now();
+        const raw = $('fmtIn').value;
+        if (!raw.trim()) {
+          $('fmtOut').value = '';
+          $('fmtStats').textContent = 'Sẵn sàng · 0 KB gửi lên server';
+          return;
+        }
+        const lines = raw.split(/\r?\n/);
+        const mode = $('fmtDedupe').value;
+        const outType = $('fmtOutType').value;
+        const seen = new Set();
+        const out = [];
+        let invalid = 0, dup = 0;
+
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i].trim();
+          if (!l) continue;
+          const p = parseProxyLine(l);
+          if (!p) { invalid++; continue; }
+          let key = `${p.host}:${p.port}`;
+          if (mode === 'ip') key = p.host;
+          else if (mode === 'subnet') key = p.host.split('.').slice(0, 3).join('.');
+          if (seen.has(key)) { dup++; continue; }
+          seen.add(key);
+          out.push(formatParsed(p, outType));
+        }
+
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        $('fmtOut').value = out.join('\n');
+        $('fmtStats').textContent = `Hợp lệ: ${out.length.toLocaleString('vi-VN')} · Bỏ trùng: ${dup.toLocaleString('vi-VN')} · Lỗi: ${invalid.toLocaleString('vi-VN')} · ${ms}ms (0 KB sent)`;
+      }
+
+      $('runFmtBtn').addEventListener('click', runFormatter);
+      $('fmtFile').addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          $('fmtIn').value = String(reader.result || '');
+          runFormatter();
+          showToast(`Đã nạp ${f.name}`);
+        };
+        reader.readAsText(f);
+      });
+      $('copyFmtBtn').addEventListener('click', async () => {
+        const val = $('fmtOut').value;
+        if (!val) return showToast('Chưa có kết quả');
+        try { await navigator.clipboard.writeText(val); showToast('Đã copy danh sách sạch'); } catch {}
+      });
+      $('dlFmtBtn').addEventListener('click', () => {
+        const val = $('fmtOut').value;
+        if (!val) return showToast('Chưa có kết quả');
+        const blob = new Blob([val + '\n'], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'osmiproxy-clean.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Đã tải osmiproxy-clean.txt');
+      });
+
+      // LOCAL CHECKER CLI BUILDER
+      function updateCliCmd() {
+        const src = $('cliSrc').value;
+        const mode = $('cliMode').value;
+        const w = $('cliWorkers').value;
+        const t = $('cliTimeout').value;
+        let srcFlag = '--input proxies.txt';
+        if (src === 'url_http') srcFlag = `--url ${ORIGIN}/feeds/http.txt`;
+        else if (src === 'url_socks5') srcFlag = `--url ${ORIGIN}/feeds/socks5.txt`;
+        const cmd = `curl -fsSL ${ORIGIN}/check.py -o check.py && python3 check.py ${srcFlag} --output live.txt --workers ${w} --timeout ${t} --mode ${mode}`;
+        $('cliCmd').textContent = cmd;
+      }
+      ['cliSrc', 'cliMode', 'cliWorkers', 'cliTimeout'].forEach(id => $(id).addEventListener('change', updateCliCmd));
+      $('copyCliBtn').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText($('cliCmd').textContent); showToast('Đã copy lệnh chạy check.py'); } catch {}
+      });
+
+      updateCliCmd();
+      loadStats();
+      loadProto('http', false);
+    })();
+  </script>
+</body>
+</html>
