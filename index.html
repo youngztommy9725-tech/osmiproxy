@@ -124,6 +124,7 @@
     .btn-secondary:hover { background: var(--surface-2); border-color: var(--muted); }
     .meta-strip { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
     .meta-strip code { color: var(--text-2); }
+    .chodev-wrap { margin-top: 16px; display: flex; align-items: center; }
 
     /* MIRROR & TELEMETRY CARD */
     .mirror-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
@@ -301,6 +302,22 @@
         <p class="meta-strip">
           Raw CDN: <code>/feeds/http.txt</code> · <code>/feeds/socks4.txt</code> · <code>/feeds/socks5.txt</code> · <code>/check.py</code>
         </p>
+        <div class="chodev-wrap">
+          <iframe
+            src="https://chodev.pro/embed/badge/osmi-proxy-stations?theme=dark"
+            width="250"
+            height="54"
+            frameborder="0"
+            scrolling="no"
+            loading="lazy"
+            referrerpolicy="origin"
+            allowtransparency="true"
+            style="border:none; overflow:hidden; border-radius:14px; background:transparent;"
+            title="Featured on Chợ Dev"
+          >
+            <a href="https://chodev.pro/p/osmi-proxy-stations?utm_source=chodev_badge&utm_medium=website&utm_campaign=featured_on_chodev&ref=badge-osmi-proxy-stations" target="_blank" rel="noopener">Featured on Chợ Dev</a>
+          </iframe>
+        </div>
       </div>
 
       <aside class="mirror-card" aria-label="Trạng thái Harvester &amp; GitHub Mirror">
