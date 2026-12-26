@@ -92,6 +92,19 @@ SOURCES = {
         'https://api.openproxylist.xyz/http.txt',
         'https://www.proxy-list.download/api/v1/get?type=http',
         'https://www.proxy-list.download/api/v1/get?type=https',
+        'https://raw.githubusercontent.com/mishakorzik/Free-Proxy/main/proxy.txt',
+        'https://raw.githubusercontent.com/j0rd1s3rr4n0/api/main/proxy/http.txt',
+        'https://raw.githubusercontent.com/proxifly/free-proxy-list/main/proxies/protocols/http/data.txt',
+        'https://raw.githubusercontent.com/ObcbO/getproxy/master/file/http.txt',
+        'https://raw.githubusercontent.com/ObcbO/getproxy/master/file/https.txt',
+        'https://proxyspace.pro/http.txt',
+        'https://raw.githubusercontent.com/TheSpeedX/SOCKS-List/master/http.txt',
+        'https://raw.githubusercontent.com/Skiddle-ID/proxylist/main/proxies.txt',
+        'https://raw.githubusercontent.com/elliottophellia/proxylist/master/results/http/global/http_checked.txt',
+        'https://raw.githubusercontent.com/sunny9577/proxy-scraper/master/proxies.txt',
+        'https://api.proxyscrape.com/v3/free-proxy-list/get?request=displayproxies&protocol=http&proxy_format=ipport&format=text&timeout=20000',
+        'https://raw.githubusercontent.com/HumayunShariarHimu/Proxy/main/Anonymous_HTTP_One.md',
+        'https://raw.githubusercontent.com/miyukii-chan/proxy-list/master/proxies/http.txt',
     ],
     'socks4': [
         'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/protocols/socks4/data.txt',
@@ -134,6 +147,8 @@ SOURCES = {
         'https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks4&timeout=10000&country=all',
         'https://api.openproxylist.xyz/socks4.txt',
         'https://www.proxy-list.download/api/v1/get?type=socks4',
+        'https://raw.githubusercontent.com/ObcbO/getproxy/master/file/socks4.txt',
+        'https://raw.githubusercontent.com/TheSpeedX/SOCKS-List/master/socks4.txt',
     ],
     'socks5': [
         'https://cdn.jsdelivr.net/gh/proxifly/free-proxy-list@main/proxies/protocols/socks5/data.txt',
@@ -177,6 +192,8 @@ SOURCES = {
         'https://api.proxyscrape.com/v2/?request=displayproxies&protocol=socks5&timeout=10000&country=all',
         'https://api.openproxylist.xyz/socks5.txt',
         'https://www.proxy-list.download/api/v1/get?type=socks5',
+        'https://raw.githubusercontent.com/ObcbO/getproxy/master/file/socks5.txt',
+        'https://raw.githubusercontent.com/TheSpeedX/SOCKS-List/master/socks5.txt',
     ],
 }
 
