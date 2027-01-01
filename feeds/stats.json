@@ -1,11 +1,11 @@
 {
-  "updated_at": "2026-12-31T22:27:54Z",
+  "updated_at": "2027-01-01T03:03:31Z",
   "sources_checked": 172,
-  "sources_online": 138,
+  "sources_online": 134,
   "counts": {
-    "http": 756179,
-    "socks4": 164136,
-    "socks5": 196708,
-    "all_unique": 793429
+    "http": 702464,
+    "socks4": 163923,
+    "socks5": 196878,
+    "all_unique": 740828
   }
 }
